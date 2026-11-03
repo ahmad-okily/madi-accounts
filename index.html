@@ -122,6 +122,7 @@ label.f>span{font-weight:500}
 .lines input{padding:6px 8px}
 .lines td.del{width:34px}
 .x{border:0;background:none;cursor:pointer;color:var(--muted);font-size:18px;line-height:1;padding:4px 8px;border-radius:6px}
+.aiimg{display:flex;align-items:center;gap:12px;padding:10px 12px;border-top:1px solid var(--line);background:var(--sunk)}.aiimg img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}.aiimg div{flex:1;display:flex;flex-direction:column;gap:2px}.aipick{display:flex;flex-direction:column;gap:6px}.aithumb{display:block;max-width:200px;max-height:200px;border-radius:8px;margin-bottom:6px;object-fit:cover}
 .x:hover{background:var(--bad-soft);color:var(--bad)}
 .totals{display:grid;grid-template-columns:auto auto;gap:6px 24px;justify-content:end;font-size:15px}
 .totals .big{font-family:var(--display);font-size:20px;font-weight:700}
@@ -1009,7 +1010,7 @@ function bindSketch(){
 }
 
 // ---------- AI ASSISTANT ----------
-const AI={turns:[],busy:false,ctl:null,msgs:[],status:"",draft:null};
+const AI={turns:[],busy:false,ctl:null,msgs:[],status:"",draft:null,img:null};
 const normAr=s=>String(s||"").toLowerCase().replace(/[ً-ْـ]/g,"").replace(/[أإآا]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ؤ/g,"و").replace(/ئ/g,"ي");
 const SYN={"براد":["ثلاجه","fridge","refrigerator"],"ثلاجه":["براد"],"فريزر":["freezer"],"غريل":["griddle","grill","شوايه"],"شوايه":["grill","غريل"],"قلايه":["fryer"],"فرن":["oven"],"عجانه":["mixer","خفاقه"],"سخان":["warmer"],"عصاره":["juicer"],"كيك":["cake"],"طاوله":["table"],"غاز":["gas","burner"]};
 function searchProducts(q,limit=12){
@@ -1228,27 +1229,33 @@ function vAI(){
     ${AI.msgs.length?AI.msgs.map(aiBubble).join(""):`<div class="empty" style="padding:24px 8px"><b>جرّب واحد من هول</b><div class="row" style="justify-content:center;margin-top:10px">${chips.map(([q,l])=>`<button class="btn sm" data-aiq="${esc(q)}">${l}</button>`).join("")}</div></div>`}
     ${AI.busy?`<div class="muted" id="aistatus" style="font-size:13px">${esc(AI.status||"عم فكّر…")}</div>`:""}
    </div>
-   <form id="aiform" style="display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)">
-    <textarea id="aiin" rows="2" placeholder="مثلا: ارسملي مجلى جرنين 2 متر ب 70، وعملي عرض سعر لمطعم الشيف" style="flex:1;min-height:44px" ${AI.busy?"disabled":""}></textarea>
+   ${AI.img?`<div class="aiimg"><img src="${AI.img.thumb}" alt="صورة المنتج"><div><b>صورة منتج جاهزة</b><small class="muted">اكتب أي قياس بتعرفو (مثلا: الطول 150) وكبس إرسال، أو ابعتها هيك.</small></div><button class="x" type="button" id="aiimgx" aria-label="شيل الصورة" ${AI.busy?"disabled":""}>×</button></div>`:""}
+   <form id="aiform" style="display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);align-items:flex-end">
+    <div class="aipick"><button class="btn sm" type="button" id="aicam" ${AI.busy?"disabled":""}>📷 صوّر</button><button class="btn sm" type="button" id="aiup" ${AI.busy?"disabled":""}>🖼️ صورة</button>
+     <input type="file" id="aifcam" accept="image/*" capture="environment" hidden><input type="file" id="aifup" accept="image/*" hidden></div>
+    <textarea id="aiin" rows="2" placeholder="${AI.img?"مثلا: الطول 150 سم، شو هيدا وقديش سعرو؟":"مثلا: ارسملي مجلى جرنين 2 متر ب 70، أو ابعت صورة منتج"}" style="flex:1;min-height:44px" ${AI.busy?"disabled":""}></textarea>
     ${AI.busy?`<button class="btn" type="button" id="aistop">وقّف</button>`:`<button class="btn pri" type="submit">إرسال</button>`}
    </form></div>`;
 }
 const waPart=t=>{const m=String(t||"").match(/---\s*\n([\s\S]+?)\n\s*---/);return m?m[1].trim():""};
 function aiBubble(m,i){
   const me=m.role==="user";
-  return `<div style="align-self:${me?"flex-start":"flex-end"};max-width:min(720px,94%);background:${me?"var(--accent-soft)":"var(--sunk)"};border-radius:10px;padding:10px 14px;line-height:1.7"><div style="white-space:pre-wrap">${esc(m.text)}</div>
+  return `<div style="align-self:${me?"flex-start":"flex-end"};max-width:min(720px,94%);background:${me?"var(--accent-soft)":"var(--sunk)"};border-radius:10px;padding:10px 14px;line-height:1.7">${m.img?`<img src="${m.img}" alt="صورة المنتج" class="aithumb">`:""}<div style="white-space:pre-wrap">${esc(m.text)}</div>
    ${m.sketch?`<div class="sk-prev" style="margin-top:8px;background:#fff;border-radius:8px;overflow:hidden">${sketchSVG(m.sketch)}</div><div class="row" style="margin-top:6px"><button class="btn pri sm" data-aiskshare="${i}">شارك الرسمة</button><button class="btn sm" data-aiskdl="${i}">نزّل PNG</button><button class="btn sm" data-aiskedit="${i}">عدّل المقاسات</button></div>`:""}
    ${m.draft?`<div style="margin-top:8px"><button class="btn pri sm" data-aidraft="${i}">افتح الفاتورة لراجعها</button></div>`:""}
    ${!me&&m.text?`<div class="row" style="margin-top:6px"><button class="btn sm" data-aicopy="${i}">نسخ</button>${waPart(m.text)?`<button class="btn sm" data-aiwa="${i}">ابعت واتساب</button>`:""}</div>`:""}</div>`;
 }
 async function aiSend(text,isSummary){
-  if(AI.busy||!text.trim()) return;
-  AI.busy=true; AI.cancel=false; AI.status="عم فكّر…"; AI.draft=null; AI.sketch=null;
-  AI.msgs.push({role:"user",text}); const idx=AI.msgs.push({role:"assistant",text:""})-1;
-  render(); scrollAI();
+  const img=isSummary?null:AI.img;
+  if(AI.busy||(!text.trim()&&!img)) return;
+  AI.busy=true; AI.cancel=false; AI.status=img?"عم شوف الصورة…":"عم فكّر…"; AI.draft=null; AI.sketch=null;
+  AI.msgs.push({role:"user",text:text.trim()||(img?"شو هالقطعة وقديش سعرها؟":text),img:img?img.thumb:undefined}); const idx=AI.msgs.push({role:"assistant",text:""})-1;
+  AI.img=null; render(); scrollAI();
   try{
     let res;
-    if(isSummary) res=await aiRun(aiSummaryPrompt(),[{role:"user",content:"ملخص اليوم"}],null,{max_tokens:1200});
+    if(img){ res=await aiPhoto(img,text.trim());
+      AI.turns.push({role:"user",content:"[بعتت صورة منتج] "+(text.trim()||"")+"\n"+res.summary},{role:"assistant",content:res.text}); if(AI.turns.length>16) AI.turns=AI.turns.slice(-16); }
+    else if(isSummary) res=await aiRun(aiSummaryPrompt(),[{role:"user",content:"ملخص اليوم"}],null,{max_tokens:1200});
     else { const hist=[...AI.turns,{role:"user",content:text}]; res=await aiRun(aiRules2(),hist,AI_TOOLS);
       AI.turns.push({role:"user",content:text},{role:"assistant",content:res.text||"تم."}); if(AI.turns.length>16) AI.turns=AI.turns.slice(-16); }
     AI.msgs[idx].text=res.text||(AI.sketch?"هيدي الرسمة:":"");
@@ -1256,9 +1263,71 @@ async function aiSend(text,isSummary){
     if(AI.sketch) AI.msgs[idx].sketch=AI.sketch;
   }catch(e){ const m=aiErrMsg(e); const loc=/رسم|ارسم|رسمه|رسمة/.test(text)?parseSketchText(text):null;
     if(loc&&loc.ok){ AI.msgs[idx].text="المساعد ما ردّ، فرسمتها من الوصف مباشرة. ("+m+")"; AI.msgs[idx].sketch=loc.spec; }
-    else if(m) AI.msgs[idx].text=m; else AI.msgs.splice(idx,1); }
+    else if(m) AI.msgs[idx].text=m; else AI.msgs.splice(idx,1);
+    if(img&&!AI.img) AI.img=img; }
   AI.busy=false; AI.status=""; aiPersist(); render(); scrollAI();
   if(AI.msgs[idx]&&AI.msgs[idx].draft&&!AI.msgs[idx].sketch) openInvoice(null,AI.msgs[idx].draft.type,AI.msgs[idx].draft);
+}
+// ---------- صورة منتج ----------
+// بتصغّر الصورة عالتلفون قبل ما تنبعت (أسرع وأوفر)، وبتعمل نسخة صغيرة للعرض
+async function aiShrink(file,max,q){
+  const url=URL.createObjectURL(file);
+  try{ const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error("bad_image"));i.src=url});
+    const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)); const c=document.createElement("canvas");
+    c.width=Math.max(1,Math.round(im.naturalWidth*k)); c.height=Math.max(1,Math.round(im.naturalHeight*k));
+    const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(im,0,0,c.width,c.height);
+    return c.toDataURL("image/jpeg",q); } finally{ URL.revokeObjectURL(url); }
+}
+function aiJSON(t){ const s=String(t||""); const a=s.indexOf("{"), b=s.lastIndexOf("}"); if(a<0||b<a) return null; try{return JSON.parse(s.slice(a,b+1))}catch(_){return null} }
+// الصورة بتنبعت مرة وحدة بس. البحث بالمخزون بيصير هون بالتطبيق. والجواب بطلب تاني صغير بلا صورة.
+async function aiPhoto(img,note){
+  const r1=await aiCall({max_tokens:900,system:"إنت خبير معدات مطابخ ومطاعم تجارية. بتجاوب JSON بس، بلا أي كلام تاني.",
+    messages:[{role:"user",content:[{type:"image",source:{type:"base64",media_type:"image/jpeg",data:img.data}},{type:"text",text:`حلّل المنتج بالصورة.
+كلام المستخدم مع الصورة: ${note||"ما كتب شي"}
+إذا كتب أي قياس، اعتبرو أكيد واحسب الباقي بالنسبة إلو. إذا ما كتب، قدّر من أشياء معروفة بالصورة (مسكة الباب، الحراقة، علو الطاولة العادي 85-90 سم، البلاط).
+الطول = عرض الواجهة من قدّام، العرض = العمق، العلو = من الأرض لفوق. بالسنتيم، أرقام صحيحة.
+رجّع JSON بهالشكل:
+{"isProduct":true,"clear":true,"item":"اسم القطعة بالعربي، دقيق (مثلا: براد عرض عامودي بابين)","length":0,"width":0,"height":0,"material":"…","details":"عدد الأبواب أو الحراقات أو الرفوف وأي ميزة واضحة، جملة قصيرة","queries":["3 إلى 5 كلمات بحث قصيرة: بالعربي، بالإنجليزي، النوع مع القياس، والنوع لحالو"]}`}]}]});
+  if(AI.cancel) throw new Error("aborted");
+  const a=aiJSON((r1.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n"));
+  if(!a) throw new Error("ما قدرت افهم الصورة، جرّب صورة أوضح");
+  if(a.isProduct===false) return {text:"هيدي الصورة ما بيبين فيها منتج. صوّر القطعة لحالها ومن قدّام.",summary:"مش منتج"};
+  if(a.clear===false) return {text:"الصورة مش واضحة كفاية. صوّر من قدّام وبضو منيح وجرّب مرة تانية.",summary:"صورة مش واضحة"};
+  AI.setStatus("عم دوّر بالمخزون…");
+  const seen=new Map(); const qs=[...(Array.isArray(a.queries)?a.queries:[]),a.item].filter(Boolean).slice(0,6);
+  for(const q of qs) for(const p of searchProducts(String(q),6)) if(!seen.has(p.id)) seen.set(p.id,{name:p.name,nameEn:p.nameEn,category:p.category,brand:p.brand,price:p.price,sizes:p.sizes,specs:p.specs});
+  const cands=[...seen.values()].slice(0,10);
+  const dims=`${+a.length||"?"} × ${+a.width||"?"} × ${+a.height||"?"} سم`;
+  const summary=`التحليل: ${a.item}، ${dims}، ${a.material||""}، ${a.details||""}`;
+  AI.setStatus("عم اكتب الجواب…");
+  const r2=await aiCall({max_tokens:900,system:`إنت المساعد لشركة ${S.settings.companyAr||"ماضي"} لمعدات المطابخ بلبنان. احكي لبناني.`,messages:[{role:"user",content:`تحليل صورة منتج بعتها المستخدم:
+القطعة: ${a.item}
+القياس التقريبي (الطول × العرض × العلو): ${dims}
+المادة: ${a.material||"مش واضحة"}
+التفاصيل: ${a.details||""}
+
+منتجات من مخزون البرنامج ممكن تشبهها (الأسعار بالدولار):
+${cands.length?JSON.stringify(cands):"ما في ولا منتج قريب"}
+
+قرّر: إذا في منتج من نفس النوع ونفس الشكل وقياس قريب، هو "موجود". غير هيك اختار أقرب واحد وقدّر السعر منو مع تعديل حسب فرق الحجم أو المواصفات. إذا ما في شي بيشبهها أبداً، قول هيك وما تعطي سعر.
+ممنوع تذكر أي كود أو رقم منتج. كل الأسماء والأسعار لازم تجي من اللائحة فوق.
+اكتب الجواب بهالشكل بالضبط، كل معلومة على سطر لحالها، بلا جداول، بلا نجوم أو رموز تنسيق، بلا مقدمة:
+القطعة: …
+القياس التقريبي: الطول × العرض × العلو سم
+المادة: …
+التفاصيل: …
+وإذا موجودة:
+موجودة بالبرنامج
+الاسم: …
+المقاس: … (إذا في)
+السعر: $…
+وإذا مش موجودة:
+مش موجودة بالبرنامج
+أقرب قطعة: … (اسمها ومقاسها)
+السعر التقديري: $…
+⚠️ هيدا سعر تقديري، مش من البرنامج.`}]});
+  const text=(r2.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n").trim().replace(/\*\*/g,"");
+  return {text:text||summary,summary};
 }
 function scrollAI(){const el=$("#aimsgs");if(el)el.scrollTop=el.scrollHeight}
 function aiPersist(){ LS.set("madi-ai",{msgs:AI.msgs.slice(-40),turns:AI.turns.slice(-16)}); }
@@ -1278,6 +1347,15 @@ function bindAI(){
   $("#aistop")&&($("#aistop").onclick=()=>{AI.cancel=true;AI.setStatus("عم وقّف…")});
   $("#aisum")&&($("#aisum").onclick=()=>aiSend("ملخص اليوم",true));
   $("#ainew")&&($("#ainew").onclick=()=>{AI.msgs=[];AI.turns=[];aiPersist();render()});
+  const pick=inp=>{ if(!inp) return; inp.onchange=async()=>{ const f=inp.files&&inp.files[0]; inp.value=""; if(!f) return;
+    if(f.type&&!/^image\//.test(f.type)){toast("هيدا مش ملف صورة");return}
+    try{ const big=await aiShrink(f,1280,0.8), thumb=await aiShrink(f,240,0.7);
+      const keep=$("#aiin")?$("#aiin").value:""; AI.img={data:big.split(",")[1],thumb}; render(); const t=$("#aiin"); if(t){t.value=keep;t.focus()} }
+    catch(e){ toast("ما قدرت افتح هالصورة. جرّب صورة JPG أو PNG") } }; };
+  pick($("#aifcam")); pick($("#aifup"));
+  $("#aicam")&&($("#aicam").onclick=()=>$("#aifcam").click());
+  $("#aiup")&&($("#aiup").onclick=()=>$("#aifup").click());
+  $("#aiimgx")&&($("#aiimgx").onclick=()=>{const keep=$("#aiin").value;AI.img=null;render();$("#aiin").value=keep});
   $("#aiin").oninput=e=>LS.set("madi-ai-input",e.target.value); if(!$("#aiin").value) $("#aiin").value=LS.get("madi-ai-input")||"";
   document.querySelectorAll("[data-aiq]").forEach(b=>b.onclick=()=>{$("#aiin").value=b.dataset.aiq;$("#aiin").focus()});
   document.querySelectorAll("[data-aidraft]").forEach(b=>b.onclick=()=>{const m=AI.msgs[+b.dataset.aidraft];if(m&&m.draft)openInvoice(null,m.draft.type,m.draft)});
