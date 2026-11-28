@@ -204,22 +204,24 @@ const prodById=id=>S.products.find(p=>p.id===id);
 const partyById=id=>S.parties.find(p=>p.id===id);
 // Contact sections: customers, people we deal with (individual suppliers / technicians / drivers), companies.
 // "supplier" and "company" are both on the paying side of the accounts (purchases, payments).
-const PT_AR={customer:"زبون",supplier:"بنتعامل معو",company:"شركة"};
+const PT_AR={customer:"زبون",supplier:"بنتعامل معو",company:"شركة",competitor:"منافس"};
 const isPay=t=>t==="supplier"||t==="company";
 const typeOk=(p,t)=>t==="supplier"?isPay(p.type):p.type===t;
 const PFIELDS={
  customer:[["shop","نوع المحل","مطعم، ملحمة، فرن، سوبرماركت…"],["interest","شو طلب أو اشترى","براد طاولة، مكبس مكدوس، عدة مطعم…"],["source","من وين إجا","فيسبوك، إنستغرام، معرفة…"]],
  supplier:[["role","شو بيشتغل *","معلم تبريد، شوفير بيكاب، حداد، تاجر…"]],
- company:[["field","مجال الشركة *","ستانلس، بلاستيك، معدات مطاعم…"],["offers","شو منجيب منهن / شو بيقدمو",""],["contact","الشخص يلي منحكي معو",""],["website","موقع أو حساب",""]]};
-const PMAIN={customer:"shop",supplier:"role",company:"field"};
+ company:[["field","مجال الشركة *","ستانلس، بلاستيك، معدات مطاعم…"],["offers","شو منجيب منهن / شو بيقدمو",""],["contact","الشخص يلي منحكي معو",""],["website","موقع أو حساب",""]],
+ competitor:[["field","شو بيعملو *","تفصيل ستانلس، برادات صناعية، صيانة…"],["social","إنستغرام / فيسبوك / موقع","kitchen.tech.lb"],["strengths","شو مميز عندن","خبرة، أسعار، سرعة، شغل مشاريع…"],["prices","أسعار عرفناها عنن",""]]};
+const PMAIN={customer:"shop",supplier:"role",company:"field",competitor:"field"};
 function partyMissing(p){ const m=[];
   if(!/[A-Za-z\u0600-\u06FF]{3,}/.test(p.name||"")||/^\+?[\d\s]+$/.test(p.name||"")) m.push("الاسم");
   if(!p.phone) m.push("الرقم");
   if(p.type==="customer"&&!p.shop&&!p.interest) m.push("شو طلب / نوع المحل");
   if(p.type==="supplier"&&!p.role) m.push("شو بيشتغل");
   if(p.type==="company"&&!p.field&&!p.offers) m.push("مجال الشركة");
+  if(p.type==="competitor"&&!p.field) m.push("شو بيعملو");
   return m; }
-const partyText=p=>[p.name,p.phone,p.phone2,p.address,p.shop,p.interest,p.source,p.role,p.field,p.offers,p.contact,p.notes].join(" ");
+const partyText=p=>[p.name,p.phone,p.phone2,p.address,p.shop,p.interest,p.source,p.role,p.field,p.offers,p.contact,p.social,p.strengths,p.prices,p.notes].join(" ");
 const phoneDigits=x=>{let d=String(x||"").replace(/\D/g,""); if(d.startsWith("00")) d=d.slice(2); if(d.startsWith("0")) d=d.slice(1); if(d.length<=8) d="961"+d; return d;};
 const live=inv=>inv.status!=="cancelled";
 const invSub=inv=>r2((inv.lines||[]).reduce((a,l)=>a+(+l.qty||0)*(+l.price||0),0));
@@ -1074,11 +1076,11 @@ const AI_TOOLS=[
  {name:"party_balances",description:"بيرجّع الزباين (customer) أو الموردين (supplier) يلي رصيدن أكبر من حد معيّن، مع آخر فاتورة. الرصيد الموجب للزبون = دين عليه لإلنا؛ للمورد = علينا إلو.",
   inputSchema:{type:"object",properties:{type:{type:"string",enum:["customer","supplier"]},min:{type:"number",description:"أقل رصيد بالدولار، افتراضي 0.01"}},required:["type"]},
   execute:(i)=>{AI.setStatus("عم شوف الأرصدة");return partiesWithBalance(i.type==="supplier"?"supplier":"customer",+i.min||0.01)}},
- {name:"search_contacts",description:"يدوّر بجهات الاتصال (زباين، أشخاص بنتعامل معهن متل فنيين وشوفيرية وتجار، وشركات) بالاسم أو الشغلة أو المنطقة أو شو طلب. بيرجّع لحد 15 مع الرقم.",
-  inputSchema:{type:"object",properties:{query:{type:"string",description:"مثلا: معلم تبريد، شوفير بيكاب، زبون مكبس مكدوس، برالياس"},type:{type:"string",enum:["customer","supplier","company","any"]}},required:["query"]},
+ {name:"search_contacts",description:"يدوّر بجهات الاتصال (زباين، أشخاص بنتعامل معهن متل فنيين وشوفيرية وتجار، شركات، ومنافسين) بالاسم أو الشغلة أو المنطقة أو شو طلب. بيرجّع لحد 15 مع الرقم.",
+  inputSchema:{type:"object",properties:{query:{type:"string",description:"مثلا: معلم تبريد، شوفير بيكاب، زبون مكبس مكدوس، برالياس"},type:{type:"string",enum:["customer","supplier","company","competitor","any"]}},required:["query"]},
   execute:(i)=>{AI.setStatus("عم دوّر بجهات الاتصال: "+String(i.query||""));const toks=normAr(String(i.query||"")).split(/\s+/).filter(x=>x.length>1);
     return S.parties.filter(p=>!i.type||i.type==="any"||p.type===i.type).map(p=>{const h=normAr(partyText(p));return [toks.filter(t=>h.includes(t)).length,p]}).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,15)
-      .map(([,p])=>({name:p.name,type:PT_AR[p.type],phone:p.phone||"",area:p.address||"",shop:p.shop,interest:p.interest,role:p.role,field:p.field,offers:p.offers,notes:String(p.notes||"").slice(0,120)}))}},
+      .map(([,p])=>({name:p.name,type:PT_AR[p.type],social:p.social,strengths:p.strengths,prices:p.prices,phone:p.phone||"",area:p.address||"",shop:p.shop,interest:p.interest,role:p.role,field:p.field,offers:p.offers,notes:String(p.notes||"").slice(0,120)}))}},
  {name:"profit_report",description:"تقرير أرباح وخسائر بين تاريخين (YYYY-MM-DD): المبيعات، الكلفة، الربح الإجمالي، المصاريف حسب البند، صافي الربح، وأكتر 10 منتجات مبيعة.",
   inputSchema:{type:"object",properties:{from:{type:"string"},to:{type:"string"}},required:["from","to"]},
   execute:(i)=>{AI.setStatus("عم احسب التقرير");return reportData(String(i.from),String(i.to))}},
@@ -1451,7 +1453,7 @@ function openProduct(id){
 
 // ---------- PARTIES ----------
 function vParties(){
-  const t=ui.partyType; const q=normAr(ui.q.trim()); const miss=t==="missing";
+  const t=ui.partyType; const q=normAr(ui.q.trim()); const miss=t==="missing"; const comp=t==="competitor"; const noBal=miss||comp;
   const cnt=k=>k==="missing"?S.parties.filter(p=>partyMissing(p).length).length:S.parties.filter(p=>p.type===k).length;
   let list=S.parties.filter(p=>(miss?partyMissing(p).length>0:p.type===t)&&(!q||normAr(partyText(p)).includes(q)));
   const mk=PMAIN[t]; const cats=mk?[...new Set(S.parties.filter(p=>p.type===t&&p[mk]).map(p=>p[mk]))].sort((a,b)=>a.localeCompare(b,"ar")):[];
@@ -1460,16 +1462,16 @@ function vParties(){
   if(ui.filter==="debt") list=list.filter(x=>x[1]>0.009);
   list.sort((a,b)=>b[1]-a[1]||a[0].name.localeCompare(b[0].name,"ar"));
   const sum=list.reduce((a,x)=>a+Math.max(0,x[1]),0);
-  const cols={customer:[["shop","نوع المحل"],["interest","شو طلب"]],supplier:[["role","شو بيشتغل"]],company:[["field","المجال"],["offers","شو منجيب منهن"]],missing:[]}[t];
-  const newLabel={customer:"زبون",supplier:"شخص",company:"شركة",missing:"زبون"}[t];
-  const sub=miss?"هول ناقصهن معلومة. افتح كل واحد وعبّي يلي ناقص، أو انقلو عالقسم الصح.":t==="customer"?`مجموع الديون لإلنا: ${usd(sum)}`:`مجموع يلي علينا: ${usd(sum)}`;
+  const cols={customer:[["shop","نوع المحل"],["interest","شو طلب"]],supplier:[["role","شو بيشتغل"]],company:[["field","المجال"],["offers","شو منجيب منهن"]],competitor:[["field","شو بيعملو"],["social","حساباتن"]],missing:[]}[t];
+  const newLabel={customer:"زبون",supplier:"شخص",company:"شركة",competitor:"منافس",missing:"زبون"}[t];
+  const sub=miss?"هول ناقصهن معلومة. افتح كل واحد وعبّي يلي ناقص، أو انقلو عالقسم الصح.":comp?"مين بيشتغل بنفس شغلنا، شو بيعملو، وشو منعرف عن أسعارن.":t==="customer"?`مجموع الديون لإلنا: ${usd(sum)}`:`مجموع يلي علينا: ${usd(sum)}`;
   const pager=list.length>300?`<div class="muted" style="padding:8px 16px;font-size:13px">عم تشوف أول 300 من ${list.length}. دوّر بالاسم أو اختار نوع لتصغّر القائمة.</div>`:"";
   return `<div class="head"><div><h1>جهات الاتصال</h1><p class="sub">${sub}</p></div><button class="btn pri" id="newparty">+ ${newLabel} جديد</button></div>
-  <div class="card"><div class="toolbar"><div class="seg">${[["customer","الزباين"],["supplier","يلي بنتعامل معهن"],["company","الشركات"],["missing","ناقص معلومات"]].map(([k,l])=>`<button data-ptype="${k}" aria-pressed="${t===k}">${l} <span class="num muted">${cnt(k)}</span></button>`).join("")}</div>
+  <div class="card"><div class="toolbar"><div class="seg">${[["customer","الزباين"],["supplier","يلي بنتعامل معهن"],["company","الشركات"],["competitor","المنافسين"],["missing","ناقص معلومات"]].map(([k,l])=>`<button data-ptype="${k}" aria-pressed="${t===k}">${l} <span class="num muted">${cnt(k)}</span></button>`).join("")}</div>
    <input type="search" id="q" placeholder="دوّر بالاسم، الرقم، المنطقة، أو الشغلة" value="${esc(ui.q)}">
-   ${cats.length?`<select id="pcat" style="width:auto"><option value="">${{customer:"كل أنواع المحلات",supplier:"كل الشغلات",company:"كل المجالات"}[t]}</option>${cats.map(c=>`<option ${ui.pcat===c?"selected":""}>${esc(c)}</option>`).join("")}</select>`:""}
-   ${miss?"":`<div class="seg">${[["all","الكل"],["debt","في رصيد"]].map(([k,l])=>`<button data-filter="${k}" aria-pressed="${ui.filter===k}">${l}</button>`).join("")}</div>`}</div>
-  ${list.length?`<div class="scroll"><table><thead><tr><th>الاسم</th><th>التلفون</th>${miss?`<th>القسم</th><th>شو ناقص</th>`:cols.map(c=>`<th>${c[1]}</th>`).join("")}<th>المنطقة</th>${miss?"":`<th class="n">الرصيد</th>`}</tr></thead><tbody>${list.slice(0,300).map(([p,b])=>{const m=partyMissing(p);return `<tr class="click" data-party="${p.id}"><td><b style="font-weight:600">${esc(p.name)}</b>${!miss&&m.length?` <span class="pill warn">ناقص</span>`:""}</td><td class="num muted" dir="ltr" style="text-align:right">${esc(p.phone||"")}</td>${miss?`<td>${PT_AR[p.type]||""}</td><td class="muted">${esc(m.join("، "))}</td>`:cols.map(c=>`<td class="muted">${esc(p[c[0]]||"")}</td>`).join("")}<td class="muted">${esc(p.address||"")}</td>${miss?"":`<td class="n">${Math.abs(b)<0.01?`<span class="pill good">خالص</span>`:b>0?`<span class="copper">${usd(b)}</span>`:`<span class="muted">${usd(b)} (سلفة)</span>`}</td>`}</tr>`}).join("")}</tbody></table></div>${pager}`
+   ${cats.length?`<select id="pcat" style="width:auto"><option value="">${{customer:"كل أنواع المحلات",supplier:"كل الشغلات",company:"كل المجالات",competitor:"كل الأنواع"}[t]}</option>${cats.map(c=>`<option ${ui.pcat===c?"selected":""}>${esc(c)}</option>`).join("")}</select>`:""}
+   ${noBal?"":`<div class="seg">${[["all","الكل"],["debt","في رصيد"]].map(([k,l])=>`<button data-filter="${k}" aria-pressed="${ui.filter===k}">${l}</button>`).join("")}</div>`}</div>
+  ${list.length?`<div class="scroll"><table><thead><tr><th>الاسم</th><th>التلفون</th>${miss?`<th>القسم</th><th>شو ناقص</th>`:cols.map(c=>`<th>${c[1]}</th>`).join("")}<th>المنطقة</th>${noBal?"":`<th class="n">الرصيد</th>`}</tr></thead><tbody>${list.slice(0,300).map(([p,b])=>{const m=partyMissing(p);return `<tr class="click" data-party="${p.id}"><td><b style="font-weight:600">${esc(p.name)}</b>${!miss&&m.length?` <span class="pill warn">ناقص</span>`:""}</td><td class="num muted" dir="ltr" style="text-align:right">${esc(p.phone||"")}</td>${miss?`<td>${PT_AR[p.type]||""}</td><td class="muted">${esc(m.join("، "))}</td>`:cols.map(c=>`<td class="muted">${esc(p[c[0]]||"")}</td>`).join("")}<td class="muted">${esc(p.address||"")}</td>${noBal?"":`<td class="n">${Math.abs(b)<0.01?`<span class="pill good">خالص</span>`:b>0?`<span class="copper">${usd(b)}</span>`:`<span class="muted">${usd(b)} (سلفة)</span>`}</td>`}</tr>`}).join("")}</tbody></table></div>${pager}`
   :`<div class="empty"><b>${q||ui.pcat?"ما في نتيجة":miss?"ما في حدا ناقصو معلومات":"القائمة فاضية"}</b>${q?"جرّب كلمة تانية.":miss?"كل جهات الاتصال كاملة.":"زيد أول واحد، أو استورد الأرقام من الإعدادات."}</div>`}</div>`;
 }
 function quickParty(type,cb,name){ openParty(null,type,cb,name) }
@@ -1487,20 +1489,20 @@ function openParty(id,type,cb,prefName){
   function draw(){
     const st=id?statement():[]; const bal=id?partyBal(id):0;
     $("#layer").innerHTML=`<div class="scrim" id="scrim"><div class="drawer" role="dialog" aria-label="حساب">
-    <div class="dh"><h2>${id?esc(p.name):({customer:"زبون جديد",supplier:"شخص جديد",company:"شركة جديدة"}[p.type])}</h2><div class="row">${id?`<button class="btn sm" id="stexp">طباعة كشف الحساب</button>`:""}<button class="x" id="close" aria-label="سكّر">×</button></div></div>
+    <div class="dh"><h2>${id?esc(p.name):({customer:"زبون جديد",supplier:"شخص جديد",company:"شركة جديدة",competitor:"منافس جديد"}[p.type])}</h2><div class="row">${id&&p.type!=="competitor"?`<button class="btn sm" id="stexp">طباعة كشف الحساب</button>`:""}<button class="x" id="close" aria-label="سكّر">×</button></div></div>
     <div class="fgrid">
      ${partyMissing(p).length&&id?`<div class="banner" style="grid-column:1/-1">ناقص: ${esc(partyMissing(p).join("، "))}</div>`:""}
-     <label class="f"><span>القسم</span><select id="ptype">${Object.entries({customer:"زبون",supplier:"شخص بنتعامل معو",company:"شركة"}).map(([k,l])=>`<option value="${k}" ${p.type===k?"selected":""}>${l}</option>`).join("")}</select></label>
-     <label class="f"><span>${p.type==="company"?"اسم الشركة *":"الاسم *"}</span><input type="text" id="pname" value="${esc(p.name)}"></label>
+     <label class="f"><span>القسم</span><select id="ptype">${Object.entries({customer:"زبون",supplier:"شخص بنتعامل معو",company:"شركة",competitor:"منافس"}).map(([k,l])=>`<option value="${k}" ${p.type===k?"selected":""}>${l}</option>`).join("")}</select></label>
+     <label class="f"><span>${p.type==="company"||p.type==="competitor"?"اسم الشركة / المحل *":"الاسم *"}</span><input type="text" id="pname" value="${esc(p.name)}"></label>
      <label class="f"><span>التلفون</span><input type="tel" id="pphone" value="${esc(p.phone||"")}" dir="ltr"></label>
      <label class="f"><span>تلفون تاني</span><input type="tel" id="pphone2" value="${esc(p.phone2||"")}" dir="ltr"></label>
      ${(PFIELDS[p.type]||[]).map(([k,l,ph])=>`<label class="f"><span>${l}</span><input type="text" id="pf_${k}" value="${esc(p[k]||"")}" placeholder="${esc(ph)}" list="pl_${k}"><datalist id="pl_${k}">${[...new Set(S.parties.filter(x=>x[k]).map(x=>x[k]))].slice(0,80).map(v=>`<option value="${esc(v)}">`).join("")}</datalist></label>`).join("")}
      <label class="f"><span>المنطقة / العنوان</span><input type="text" id="paddr" value="${esc(p.address||"")}"></label>
-     <label class="f"><span>رصيد افتتاحي $ ${p.type==="customer"?"(دين قديم عليه)":"(دين قديم إلو)"}</span><input type="number" step="any" id="popen" class="num" value="${p.opening||0}"></label>
+     ${p.type==="competitor"?`<input type="hidden" id="popen" value="0">`:`<label class="f"><span>رصيد افتتاحي $ ${p.type==="customer"?"(دين قديم عليه)":"(دين قديم إلو)"}</span><input type="number" step="any" id="popen" class="num" value="${p.opening||0}"></label>`}
      ${p.phone?`<div class="row" style="grid-column:1/-1"><a class="btn sm" style="text-decoration:none" href="tel:+${phoneDigits(p.phone)}">اتصال</a><a class="btn sm" style="text-decoration:none" href="https://wa.me/${phoneDigits(p.phone)}" target="_blank" rel="noopener">واتساب</a></div>`:""}
      <label class="f" style="grid-column:1/-1"><span>ملاحظات</span><textarea id="pnotes2">${esc(p.notes||"")}</textarea></label>
     </div>
-    ${id?`<div class="tiles"><div class="tile"><span class="k">${p.type==="customer"?"عليه لإلنا":"إلو علينا"}</span><span class="v ${bal>0.009?"copper":""}">${usd(bal)}</span><span class="s">${lbp(bal*rate())}</span></div></div>
+    ${id&&p.type!=="competitor"?`<div class="tiles"><div class="tile"><span class="k">${p.type==="customer"?"عليه لإلنا":"إلو علينا"}</span><span class="v ${bal>0.009?"copper":""}">${usd(bal)}</span><span class="s">${lbp(bal*rate())}</span></div></div>
      <div class="row"><button class="btn pri sm" data-newv="${p.type==="customer"?"receipt":"payment"}" data-vparty="${id}">${p.type==="customer"?"+ قبض منه":"+ دفع إلو"}</button><button class="btn sm" data-new="${p.type==="customer"?"sale":"purchase"}" data-iparty="${id}">+ فاتورة جديدة</button></div>
      <div class="card"><div class="ch"><h2>كشف الحساب</h2></div>${st.length?`<div class="scroll"><table><thead><tr><th>التاريخ</th><th>البيان</th><th class="n">مدين</th><th class="n">دائن</th><th class="n">الرصيد</th></tr></thead><tbody>${st.map(r=>`<tr ${r.inv?`class="click" data-inv="${r.inv}"`:""}><td class="num">${r.date||"—"}</td><td>${esc(r.label)}</td><td class="n">${r.dr?usd(r.dr):""}</td><td class="n">${r.cr?usd(r.cr):""}</td><td class="n">${usd(r.bal)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">ما في حركة لسا.</div>`}</div>`:""}
     ${confirmDel?`<div class="confirm"><span>أكيد؟ الفواتير بتضل بس بتصير بلا اسم.</span><button class="btn danger sm" id="delyes">إيه، احذف</button><button class="btn sm" id="delno">لا</button></div>`:""}
@@ -1744,7 +1746,7 @@ function importContactsFile(file){
       const d=JSON.parse(rd.result); const list=Array.isArray(d)?d:(d.parties||[]); if(!list.length) throw 0;
       const have=new Set(S.parties.filter(p=>p.phone).map(p=>phoneDigits(p.phone)));
       const ids=new Set(S.parties.map(p=>p.id));
-      const fresh=list.filter(p=>p&&p.id&&p.name&&["customer","supplier","company"].includes(p.type)&&!ids.has(p.id)&&!(p.phone&&have.has(phoneDigits(p.phone))))
+      const fresh=list.filter(p=>p&&p.id&&p.name&&["customer","supplier","company","competitor"].includes(p.type)&&!ids.has(p.id)&&!(p.phone&&have.has(phoneDigits(p.phone))))
         .map(p=>{const x={...p,opening:+p.opening||0}; delete x.needsInfo; delete x.missing; return x;});
       const n=await importDocs("parties",fresh); render(); push();
       toast(n?`انزاد ${n} رقم. ${list.length-n} كانو موجودين من قبل.`:"كل الأرقام موجودة من قبل");
